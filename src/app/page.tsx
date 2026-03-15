@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import CompetitorComparison from '@/components/CompetitorComparison';
+import EducationSkillsModule from '@/components/EducationSkillsModule';
 
 export default function Home() {
   const latestResults = [
@@ -220,6 +221,8 @@ export default function Home() {
           <CompetitorComparison />
         </div>
       </section>
+
+      <EducationSkillsModule />
 
       {/* Call to Action */}
       <section className="py-20 bg-primary text-primary-content">
