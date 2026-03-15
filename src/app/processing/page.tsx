@@ -6,14 +6,19 @@ import ServiceSelector from '@/components/ServiceSelector';
 import FileUpload from '@/components/FileUpload';
 import ImageComparison from '@/components/ImageComparison';
 import ProcessingStatus from '@/components/ProcessingStatus';
-import { ServicesResponse, ProcessingStatus as Status } from '@/types';
+import { ServiceInfo, ServicesResponse, ProcessingStatus as Status } from '@/types';
 import { getServices, processImage, fileToBase64, checkHealth } from '@/lib/api';
+import { getEducationSkillById } from '@/lib/educationSkills';
 
 export default function ProcessingPage() {
+  const [skillId, setSkillId] = useState<string | null>(null);
+  const selectedSkill = getEducationSkillById(skillId);
+
   // Services state
   const [services, setServices] = useState<ServicesResponse | null>(null);
   const [selectedService, setSelectedService] = useState<string | null>(null);
   const [serviceHealth, setServiceHealth] = useState<boolean | null>(null);
+  const [skillTrialTip, setSkillTrialTip] = useState<string | null>(null);
 
   // Upload state
   const [originalImage, setOriginalImage] = useState<string | null>(null);
@@ -23,6 +28,11 @@ export default function ProcessingPage() {
   // Processing state
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setSkillId(params.get('skill'));
+  }, []);
 
   // Check service health on mount
   useEffect(() => {
@@ -54,6 +64,39 @@ export default function ProcessingPage() {
       fetchServices();
     }
   }, [serviceHealth]);
+
+  // Auto-select service when entering from education skills module
+  useEffect(() => {
+    if (!services || !selectedSkill || selectedService) return;
+
+    const candidateServices = Object.values(services)
+      .flatMap((category) => Object.values(category))
+      .flat() as ServiceInfo[];
+
+    const normalize = (text: string) => text.toLowerCase();
+    const keywords = selectedSkill.recommendedKeywords.map(normalize);
+
+    let bestServiceId: string | null = null;
+    let bestScore = 0;
+
+    for (const service of candidateServices) {
+      const searchableText = normalize(`${service.id} ${service.name} ${service.description}`);
+      const score = keywords.filter((keyword) => searchableText.includes(keyword)).length;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestServiceId = service.id;
+      }
+    }
+
+    if (bestServiceId) {
+      setSelectedService(bestServiceId);
+      setSkillTrialTip(`已根据「${selectedSkill.title}」自动匹配推荐服务，可直接上传图片开始试用。`);
+      return;
+    }
+
+    setSkillTrialTip(`当前未匹配到「${selectedSkill.title}」的推荐服务，请手动选择最接近的处理类型。`);
+  }, [services, selectedSkill, selectedService]);
 
   // Handle service selection
   const handleServiceSelect = (serviceId: string) => {
@@ -216,6 +259,18 @@ export default function ProcessingPage() {
               </div>
               <div className="badge badge-accent badge-lg">
                 {Object.values(services.watermark || {}).flat().length} 去水印服务
+              </div>
+            </div>
+          )}
+
+          {selectedSkill && (
+            <div className="mt-4 max-w-3xl mx-auto">
+              <div className="alert alert-info shadow-lg text-left">
+                <div>
+                  <h3 className="font-bold">{selectedSkill.title}</h3>
+                  <p className="text-sm opacity-90">{selectedSkill.scenario}</p>
+                  {skillTrialTip && <p className="text-sm mt-2">{skillTrialTip}</p>}
+                </div>
               </div>
             </div>
           )}
